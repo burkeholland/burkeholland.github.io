@@ -1,15 +1,19 @@
 <!DOCTYPE html>
 <html lang="en">
-
 {% include head.html %}
-
 <body>
-  {% include printer.html %}
-  <main id="feed">
-    <article class="paper" data-receipt>
-{{ content }}
-    </article>
+  <nav class="site-nav" aria-label="Main navigation">
+    <a href="{{ '/' | relative_url }}"{% if page.url == '/' %} aria-current="page"{% endif %}>Posts</a>
+    <a href="{{ '/about/' | relative_url }}"{% if page.url == '/about/' %} aria-current="page"{% endif %}>About</a>
+    <a href="{{ '/feed.xml' | relative_url }}">RSS</a>
+  </nav>
+  <header class="site-header">
+    <div class="site-title"><a href="{{ '/' | relative_url }}">{{ site.title | escape }}</a></div>
+    <p>Mid brain takes on software</p>
+  </header>
+  <main id="main-content">
+    {{ content }}
   </main>
-  <button class="reprint" id="reprint" type="button" hidden>REPRINT</button>
+  <div class="landscape" aria-hidden="true"></div>
 </body>
 </html>

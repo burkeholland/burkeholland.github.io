@@ -3,14 +3,8 @@ permalink: /404.html
 layout: default
 title: Not Found
 ---
-<h1 class="line center big">*** VOID ***</h1>
-<div class="line center">TRANSACTION CANCELLED</div>
-<div class="line"><hr class="rule"></div>
-<div class="line"><div class="row"><span>ERROR</span><span>404</span></div></div>
-<div class="line"><div class="row"><span>ITEM</span><span>NOT FOUND</span></div></div>
-<div class="line"><div class="row"><span>PRINTED</span><span data-now>{{ site.time | date: "%m/%d/%Y %H:%M" }}</span></div></div>
-<div class="line"><hr class="rule"></div>
-<div class="line center">THE PAGE YOU WANTED<br>IS NOT ON THIS RECEIPT.</div>
-<div class="line"><div class="btn-row"><span></span><a href="{{ '/' | relative_url }}">BACK TO ALL POSTS</a><span></span></div></div>
-{% include barcode.html code="VOID" %}
-<div class="line center muted">NO SALE</div>
+<article class="page-content prose">
+  <h1>Page not found</h1>
+  <p>The page you wanted isn't here.</p>
+  <p><a href="{{ '/' | relative_url }}">Back to all posts</a></p>
+</article>

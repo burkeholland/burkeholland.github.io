@@ -47,7 +47,7 @@ social:
   twitter: https://twitter.com/burkeholland
   linkedin: https://ba.linkedin.com/in/burkeholland
 
-# Every post uses the receipt layout. dept is the receipt "department" (ai, tools, cloud, javascript, life).
+# Posts use the shared article layout.
 defaults:
   - scope:
       path: ""

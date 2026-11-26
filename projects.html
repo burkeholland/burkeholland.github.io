@@ -4,31 +4,18 @@ title: Projects
 permalink: /projects/
 description: Things Burke Holland has built - AI agents, developer tools, apps and design.
 ---
-{%- assign jobs = 0 -%}
-{%- for s in site.data.projects -%}{%- assign jobs = jobs | plus: s.items.size -%}{%- endfor %}
-<h1 class="line center big">WORK ORDER</h1>
-<div class="line center">BURKE HOLLAND · WORKSHOP</div>
-<div class="line center muted">NASHVILLE, TN</div>
-<div class="line"><hr class="rule"></div>
-<div class="line"><div class="row"><span>W/O #<span data-order>{{ site.time | date: "%s" | slice: -6, 6 }}</span></span><span data-now>{{ site.time | date: "%m/%d/%Y %H:%M" }}</span></div></div>
-<div class="line"><div class="row"><span>TECHNICIAN: BURKE</span><span>BAY 03</span></div></div>
-<div class="line"><hr class="rule"></div>
-{%- for s in site.data.projects %}
-<h2 class="line dept">*** {{ s.dept | upcase | escape }} ***</h2>
-{%- for p in s.items %}
-<div class="line"><a class="item" href="{{ p.url }}"{% if p.url contains '://' %} target="_blank" rel="noopener"{% endif %}>
-  <div class="row"><span class="name">{{ p.name | escape }}</span><span>{{ p.tag | upcase | escape }}</span></div>
-  <div class="desc">{{ p.desc | escape }}</div>
-</a></div>
-{%- endfor %}
-{%- endfor %}
-<div class="line"><hr class="rule"></div>
-<div class="line"><div class="row"><span>JOBS</span><span>{{ jobs }}</span></div></div>
-<div class="line"><div class="row"><span>PARTS</span><span>MOSTLY TOKENS</span></div></div>
-<div class="line"><div class="row"><span>LABOR</span><span>BURKE + COPILOT</span></div></div>
-<div class="line"><hr class="rule"></div>
-<div class="line center big">ALL WORK GUARANTEED*</div>
-<div class="line center muted small">*NOT GUARANTEED</div>
-<div class="line"><div class="sig small">CUSTOMER SIGNATURE</div></div>
-{% include barcode.html code="WORKSHOP" %}
-<div class="line center muted">ALL SALES FINAL</div>
+<article class="page-content prose">
+  <h1>Projects</h1>
+  {% for section in site.data.projects %}
+    <h2>{{ section.dept | escape }}</h2>
+    <ul class="project-list">
+      {% for project in section.items %}
+        <li>
+          <a href="{% if project.url contains '://' %}{{ project.url | escape }}{% else %}{{ project.url | relative_url }}{% endif %}">{{ project.name | escape }}</a>
+          <span>{{ project.tag | escape }}</span>
+          <p>{{ project.desc | escape }}</p>
+        </li>
+      {% endfor %}
+    </ul>
+  {% endfor %}
+</article>
