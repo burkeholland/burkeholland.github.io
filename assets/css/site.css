@@ -5,6 +5,7 @@
   --line: #dcd8c6;
   --card: #f8f6ec;
   --landscape-height: calc(100vw / 7.72);
+  --landscape-peek: .35;
 }
 
 * { box-sizing: border-box; }
@@ -73,6 +74,8 @@ a:focus-visible { outline: 3px solid var(--navy); outline-offset: 4px; }
   background: url("../images/fledgling/landscape.png") bottom center / 100% auto no-repeat;
   pointer-events: none;
 }
+.is-post .landscape { transform: translateY(calc((1 - var(--landscape-peek)) * 100%)); }
+.is-post #main-content { padding-bottom: calc(var(--landscape-height) * var(--landscape-peek) + 3rem); }
 .page-content { max-width: 780px; margin: 0 auto; padding: 2.5rem; background: var(--card); border: 1px solid var(--line); }
 .article-header h1, .prose h1, .prose h2, .prose h3, .prose h4 {
   font-family: "Newsreader", serif;
@@ -105,6 +108,7 @@ a:focus-visible { outline: 3px solid var(--navy); outline-offset: 4px; }
   :root { --landscape-height: 26vw; }
   .site-nav { padding: 1.25rem 1.25rem 0; gap: 1.5rem; }
   #main-content { padding: 0 1rem calc(var(--landscape-height) + 2rem); }
+  .is-post #main-content { padding-bottom: calc(var(--landscape-height) * var(--landscape-peek) + 2rem); }
   .post-grid { grid-template-columns: 1fr; }
   .landscape { background-size: auto 100%; }
   .page-content { padding: 1.5rem; }
