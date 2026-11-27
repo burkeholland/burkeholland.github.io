@@ -6,6 +6,7 @@ categories: posts
 permalink: /posts/we-dont-know-whats-out-there/
 dept: ai
 published: true
+stamp: /assets/images/stamps/we-dont-know-whats-out-there.webp
 ---
 
 The astronauts who circled the moon in 1968 could still see Earth. They were farther from home than anyone had ever been, but when they looked back, there it was - blue and white and impossibly fragile against the black. They knew the math. They knew the trajectory would bring them home. But they'd never actually _been_ that far before. Beyond low Earth orbit, past the point where you could fix things if they went wrong.

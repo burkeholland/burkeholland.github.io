@@ -5,6 +5,7 @@ date: 2021-08-05 10:34:40 +0000
 categories: posts
 permalink: /posts/azure/azurecosmosdb-dates/
 dept: cloud
+stamp: /assets/images/stamps/azurecosmosdb-dates.webp
 ---
 
 Cosmos DB automactially adds a timestamp field called "\_ts". everytime a document is **created** or **updated**. And it looks like this...

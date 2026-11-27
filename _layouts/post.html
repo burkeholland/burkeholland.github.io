@@ -3,8 +3,11 @@ layout: default
 ---
 <article class="page-content">
   <header class="article-header">
-    <h1>{{ page.title | escape }}</h1>
-    {% if page.date %}<time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: "%B %-d, %Y" }}</time>{% endif %}
+    <div class="hd">
+      <h1>{{ page.title | escape }}</h1>
+      {% if page.date %}<time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: "%B %-d, %Y" }}</time>{% endif %}
+    </div>
+    {% if page.stamp %}<img class="post-stamp" src="{{ page.stamp | relative_url }}" alt="" width="120" height="138">{% endif %}
   </header>
   <div class="prose">
     {{ content }}

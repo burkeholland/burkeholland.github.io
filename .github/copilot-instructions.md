@@ -2,25 +2,22 @@
 
 ## Project Overview
 
-Jekyll blog deployed with GitHub Pages from the `gh-pages` branch. The whole site is designed as a thermal receipt printer (the "BH-80"): a printer header with three keys (POSTS, PROJECTS, ABOUT) and one paper receipt per page. Lines "print" one at a time, images are full color photos stapled onto the slip, and moving to another page tears the receipt off and prints a new one.
+Jekyll blog deployed with GitHub Pages from the `gh-pages` branch (pushing to `gh-pages` publishes the site). The look: cream dotted background, navy serif type, a grid of post cards, and a fixed illustrated landscape along the bottom of every page. Posts scroll behind the hills; on post pages the landscape is tucked down so only the treetops show.
 
 ## Architecture
 
-- **`_layouts/default.html`** - every page: `head.html`, the printer header, and `<main id="feed"><article class="paper" data-receipt>`.
-- **`_layouts/home.html`** - the posts receipt (all posts grouped by year, read times, totals).
-- **`_layouts/post.html`** - a single post receipt (item number, dept, read time, body, newer/older links).
-- **`about.html`, `projects.html`, `404.html`, `staging/index.html`** - the other receipts.
+- **`_layouts/default.html`** - every page: `head.html`, the Posts/About/RSS nav, the centered title, `<main id="main-content">`, and the fixed `.landscape`. Post pages get `<body class="is-post">`.
+- **`_layouts/home.html`** - the post-card grid (3 columns on desktop, 2 on tablets, 1 on phones). Each card shows the post's stamp, title, and year.
+- **`_layouts/post.html`** - a single post: title, date, and stamp in the header, then the body and older/newer links.
+- **`about.html`, `projects.html`, `404.html`** - other pages on the default layout.
 - **`_data/projects.yml`** - the projects list. Add a project here, not in the HTML. Windows apps link to their Microsoft Store entry (`https://apps.microsoft.com/detail/<productId>`, lowercase id) unless they are not published there.
-- **`_includes/`** - `head.html` (meta/OG tags), `printer.html` (header + keys), `barcode.html`, `center.html`, `youtubePlayer.html`.
-- **`assets/css/receipt.css`** - all styles. No Tailwind, no frameworks.
-- **`assets/js/printer.js`** - printing, tear-off page transitions (fetches the next page and swaps the `.paper`), stapling post images (wraps each `.body img` in `span.photo`), REPRINT.
+- **`assets/css/site.css`** - all styles. No Tailwind, no frameworks.
+- **`assets/images/fledgling/landscape.png`** - the approved landscape art. Don't replace or regenerate it.
+- **`assets/images/stamps/`** - one postage stamp per post.
 
-## Receipt markup rules
+## Post stamps
 
-- Anything that should print line by line gets the class `line`. In post bodies (`.body`), JS adds `line` to every direct child, so Markdown needs nothing special.
-- Lines are only hidden when JS runs (`html.js`), so the site still reads fine without JS.
-- Helpers: `.center`, `.big`, `.muted`, `.small`, `.row` (left/right columns), `.dept` (section heading), `.item` (clickable row), `<hr class="rule">` (dashed divider), `{% include barcode.html code="..." %}`.
-- `[data-now]` and `[data-order]` get filled with the reader's current time and an order number.
+**Every new post needs its own postage stamp.** Follow the `post-stamp` skill in `.github/skills/post-stamp/SKILL.md` to generate it, cut it out, and add `stamp:` to the front matter. The **Check post stamps** workflow fails if a published post has no stamp. Don't add banner or hero images to posts.
 
 ## Blog Post Conventions
 
@@ -30,14 +27,13 @@ title: "Post Title"
 date: YYYY-MM-DD HH:MM:SS +0000
 categories: posts
 permalink: /posts/slug-name/
-dept: ai   # ai, tools, cloud, javascript or life - printed on the receipt
+stamp: /assets/images/stamps/file-name-without-date.webp
 ---
 ```
 
 - `layout: post` is applied automatically by `defaults` in `_config.yml`.
 - Never change an existing post's `permalink` - old URLs must keep working.
-- Read time is computed from word count (200 words per minute).
-- Optional `image:` front matter prints as the first image and is used for social cards.
+- Optional `image:` front matter is only used for social cards; it isn't shown on the page.
 - YouTube: `{% include youtubePlayer.html id="VIDEO_ID" %}`. Images live in `/assets/`.
 
 ## Development Commands
@@ -46,4 +42,5 @@ dept: ai   # ai, tools, cloud, javascript or life - printed on the receipt
 bundle install
 bundle exec jekyll serve
 bundle exec jekyll build
+python scripts/stamps/check_stamps.py
 ```

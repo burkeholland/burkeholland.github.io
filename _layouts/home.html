@@ -2,12 +2,10 @@
 layout: default
 ---
 <h1 class="visually-hidden">Posts</h1>
-{% assign icons = "lantern,windmill,balloon,mill,lighthouse,oak" | split: "," %}
 <div class="post-grid">
   {% for post in site.posts %}
-    {% assign icon_index = forloop.index0 | modulo: 6 %}
     <a class="post-card" href="{{ post.url | relative_url }}">
-      <img src="{{ '/assets/images/fledgling/' | append: icons[icon_index] | append: '.png' | relative_url }}" alt="">
+      {% if post.stamp %}<img class="stamp" src="{{ post.stamp | relative_url }}" alt="" width="104" height="120" loading="lazy">{% endif %}
       <div>
         <h2>{{ post.title | escape }}</h2>
         <span>{{ post.date | date: "%Y" }}</span>

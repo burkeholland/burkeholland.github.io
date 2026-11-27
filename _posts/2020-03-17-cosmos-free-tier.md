@@ -5,6 +5,7 @@ date: 2020-03-17
 categories: posts
 permalink: /posts/cosmos-free-tier/
 dept: cloud
+stamp: /assets/images/stamps/cosmos-free-tier.webp
 ---
 
 <summary>

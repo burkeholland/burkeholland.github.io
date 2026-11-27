@@ -1,0 +1,14 @@
+name: Check post stamps
+
+on:
+  push:
+    branches: [gh-pages]
+  pull_request:
+
+jobs:
+  stamps:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Every published post has a stamp
+        run: python3 scripts/stamps/check_stamps.py

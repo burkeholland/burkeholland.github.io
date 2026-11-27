@@ -5,6 +5,7 @@ date: 2019-11-27
 categories: posts
 permalink: /posts/invalid-tween/
 dept: javascript
+stamp: /assets/images/stamps/invalid-tween.webp
 ---
 
 Before I forget, I wanted to document for posterity how I lost about 4 hours yesterday to gsap/webpack issue.

@@ -56,6 +56,14 @@ defaults:
       layout: post
       dept: misc
 
+# Keep tooling out of the published site.
+exclude:
+  - scripts/
+  - Gemfile
+  - Gemfile.lock
+  - node_modules/
+  - vendor/
+
 # Exclude from processing.
 # The following items will not be processed, by default.
 # Any item listed under the `exclude:` key here will be automatically added to

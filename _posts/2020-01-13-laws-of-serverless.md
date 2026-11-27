@@ -5,6 +5,7 @@ date: 2020-01-13
 categories: posts
 permalink: /posts/laws-of-serverless/
 dept: cloud
+stamp: /assets/images/stamps/laws-of-serverless.webp
 ---
 
 A wise man once said this about Serverless…

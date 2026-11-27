@@ -6,6 +6,7 @@ categories: posts
 permalink: /posts/about-that-scary-ai-graphic/
 dept: ai
 published: true
+stamp: /assets/images/stamps/about-that-scary-ai-graphic.webp
 ---
 
 There's a graphic making the rounds right now. You've probably seen it. It's a radar chart showing the difference between what AI _theoretically_ could do across various job categories versus what people are actually using it for.

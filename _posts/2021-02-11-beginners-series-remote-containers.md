@@ -5,6 +5,7 @@ date: 2021-02-11
 categories: posts
 permalink: /posts/beginners-series-remote-containers/
 dept: tools
+stamp: /assets/images/stamps/beginners-series-remote-containers.webp
 ---
 
 > Knowledge isn't free. You have to pay attention.
