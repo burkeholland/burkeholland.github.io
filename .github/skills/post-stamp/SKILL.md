@@ -5,7 +5,7 @@ description: Make the illustrated postage stamp that every blog post needs. Use 
 
 # Post stamps
 
-Every published post has one postage stamp. It shows on the post's card on the home page and next to the title on the post page. The **Check post stamps** workflow (`scripts/stamps/check_stamps.py`) fails if a published post has no stamp.
+Every published post has its own postage stamp. It shows on the post's card on the home page and next to the title on the post page. The **Check post stamps** workflow (`scripts/stamps/check_stamps.py`) fails if a published post has no stamp, its image is missing, or another published post uses the same stamp file. It checks date-named posts with any extension, including nested and category `_posts` folders.
 
 ## Steps
 

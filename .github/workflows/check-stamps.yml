@@ -10,5 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Every published post has a stamp
+      - name: Test the stamp guardrail
+        run: python3 -m unittest discover -s scripts/stamps -p "test_*.py"
+      - name: Every published post has its own stamp
         run: python3 scripts/stamps/check_stamps.py

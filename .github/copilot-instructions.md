@@ -17,7 +17,7 @@ Jekyll blog deployed with GitHub Pages from the `gh-pages` branch (pushing to `g
 
 ## Post stamps
 
-**Every new post needs its own postage stamp.** Follow the `post-stamp` skill in `.github/skills/post-stamp/SKILL.md` to generate it, cut it out, and add `stamp:` to the front matter. The **Check post stamps** workflow fails if a published post has no stamp. Don't add banner or hero images to posts.
+**Every new post needs its own postage stamp.** Follow the `post-stamp` skill in `.github/skills/post-stamp/SKILL.md` to generate it, cut it out, and add `stamp:` to the front matter. The **Check post stamps** workflow rejects missing or reused stamp files, including on nested posts and non-`.md` posts. Don't add banner or hero images to posts.
 
 ## Blog Post Conventions
 
@@ -43,4 +43,5 @@ bundle install
 bundle exec jekyll serve
 bundle exec jekyll build
 python scripts/stamps/check_stamps.py
+python -m unittest discover -s scripts/stamps -p "test_*.py"
 ```
