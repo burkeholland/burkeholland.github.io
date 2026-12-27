@@ -68,7 +68,8 @@ function track(state: EditorState, from: number): Tracked | null {
   const text = state.doc.textBetween(from, head, "\0", "\0");
   if (text[0] !== "/") return null;
   const query = text.slice(1);
-  if (!QUERY.test(query) || /\s\s$/.test(query) || query.length > 40) return null;
+  // A space right after it makes it a slash in a sentence: "audio / video".
+  if (!QUERY.test(query) || /^\s|\s\s$/.test(query) || query.length > 40) return null;
   return { from, to: head, query };
 }
 

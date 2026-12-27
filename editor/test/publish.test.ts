@@ -9,7 +9,7 @@ vi.hoisted(() => {
 });
 
 import { tableFromTabs } from "../src/app/paste";
-import { address, arrived, plan } from "../src/app/publish";
+import { address, arrived, plan, suggestedSlug } from "../src/app/publish";
 import { makePost, type Draft } from "../src/app/store";
 import { parseMarkdown } from "../src/markdown/parse";
 import { PostFile, publishDate, slugify } from "../src/post";
@@ -39,6 +39,15 @@ describe("publishing", () => {
     );
     expect(Object.keys(result.add).sort()).toEqual(["_posts/2026-03-10-say-hi.md", "assets/a.webp", "assets/images/stamps/say-hi.webp"]);
     expect(result.remove).toEqual([]);
+  });
+
+  it("keeps the fields and the address of a post that was removed from the site", () => {
+    const kept = draft("---\ntitle: Old\ndate: 2020-01-02 03:04:05 +0000\ndescription: Words\npermalink: /posts/gone/\n---\nHi\n");
+    expect(suggestedSlug(kept, "Another title")).toBe("gone");
+    const { path, text } = plan(kept, { slug: "gone", keepDate: false }, now);
+    expect(path).toBe("_posts/2026-03-10-gone.md");
+    expect(text).toContain("description: Words\npermalink: /posts/gone/\ncategories: posts\n---\n\nHi\n");
+    expect(text).toContain("date: 2026-03-10");
   });
 
   it("changes nothing but the text when a live post is updated", () => {

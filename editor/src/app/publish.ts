@@ -11,17 +11,22 @@ export interface Launch {
   keepDate: boolean;
 }
 
-const lines = (fields: Record<string, string>) => Object.entries(fields).map(([key, value]) => `${key}: ${value}\n`).join("");
-
 /** The files a publish writes and removes. Pure, so it can be tested without GitHub. */
 export function plan(draft: Draft, launch: Launch | null, now = new Date()) {
-  let file = PostFile.parse(draft.text);
+  const file = PostFile.parse(draft.text);
   let path = draft.path;
   if (!path) {
     const date = publishDate(now);
     path = postPath(date, launch!.slug);
-    const fields = { title: quote(file.title), date, categories: "posts", permalink: `/posts/${launch!.slug}/` };
-    file = PostFile.parse(`---\n${lines(fields)}---\n\n${file.body.trim()}\n`);
+    file.remove("published");
+    file.set("title", quote(file.title));
+    file.set("date", date);
+    if ((file.get("categories") ?? "posts") === "posts") {
+      file.remove("categories");
+      file.set("categories", "posts");
+    }
+    file.set("permalink", `/posts/${launch!.slug}/`);
+    file.body = `\n${file.body.trim()}\n`;
   } else if (launch) {
     // Launching moves a post to today, which would break the address of one that is already out there.
     if (file.published) throw new Error("This post is already on the site. Reload the page and try again.");
@@ -93,7 +98,11 @@ export function address(post: Post): string {
   return `/${[...categories, y, m, d, slugFromPath(post.path)].join("/")}.html`;
 }
 
-export const suggestedSlug = (draft: Draft, title: string) => (draft.path ? slugFromPath(draft.path) : slugify(title));
+export function suggestedSlug(draft: Draft, title: string): string {
+  if (draft.path) return slugFromPath(draft.path);
+  // A post that was removed from the site goes back to the address it had.
+  return /^\/posts\/([a-z0-9-]+)\/$/.exec(PostFile.parse(draft.text).get("permalink") ?? "")?.[1] ?? slugify(title);
+}
 
 /** Waits until the live site was built from this commit or a later one. */
 export async function untilLive(commitOid: string, pages: (string | null)[], signal: AbortSignal): Promise<void> {

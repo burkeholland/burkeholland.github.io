@@ -2,7 +2,7 @@ import { displayDate, PostFile, publishDate, slugFromPath, slugify } from "../po
 import { signIn } from "./auth";
 import { h, notify, notifyError, popover } from "./dom";
 import { createEditor } from "./editor";
-import { ConflictError, OfflineError, SignedOutError } from "./github";
+import { absent, ConflictError, OfflineError, SignedOutError } from "./github";
 import { remember, showImage, unpublished } from "./images";
 import { dropDraft, library, lockName, putDraft, putPost, refresh, refreshAfterConflict } from "./library";
 import { prepareImage } from "./pictures";
@@ -409,6 +409,8 @@ export async function editorScreen(root: HTMLElement, id: string | null, open: (
     const now = library.posts.find((other) => other.path === mine.path);
     if (now?.oid === mine.baseOid) return notifyError(new Error("Another post has that address."));
     if (!now && !mine.path) return notifyError(new Error("Another post has that address."));
+    const stamped = /^\/([^/].*)$/.exec(file.get("stamp") ?? "")?.[1];
+    const lostStamp = !now && !!stamped && (await absent(BLOG, [stamped]).catch(() => [])).length > 0;
     notify(
       now ? "This post changed on GitHub since you started." : "This post was removed from GitHub.",
       h("button", { type: "button", onclick: () => {
@@ -425,6 +427,9 @@ export async function editorScreen(root: HTMLElement, id: string | null, open: (
           mine.text = compose();
           return void send(now.file.published ? null : launch);
         }
+        // Whoever removed the post may have removed its stamp too.
+        if (lostStamp) file.remove("stamp");
+        mine.text = compose();
         void saveLocal(mine).then(() => open(mine.id));
       } }, now ? "Use mine anyway" : "Keep it as a draft"),
       h("button", { type: "button", onclick: () => { notify(); void discard(); } }, "Discard mine"),
@@ -550,6 +555,9 @@ export async function editorScreen(root: HTMLElement, id: string | null, open: (
         void saveNow().then(sendNow);
       } else if (event.key === "Enter" && !(event.target instanceof HTMLTextAreaElement && event.target !== source)) {
         event.preventDefault();
+        // A link, description or language that is still being typed counts too; leaving its field saves it.
+        const active = document.activeElement;
+        if (active instanceof HTMLInputElement && active.closest(".bubble, .code")) active.blur();
         void flush().then(openPublish);
       }
     },

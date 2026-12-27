@@ -76,8 +76,9 @@ function shortcuts(): Plugin[] {
 const endsInText = (doc: PMNode) => doc.lastChild!.type === nodes.paragraph || doc.lastChild!.type === nodes.heading;
 
 /**
- * Two lists of the same kind next to each other are one list to Jekyll, so they are here too. And a
- * post always ends in a line to write on; it is not saved while it is empty.
+ * Two lists of the same kind next to each other are one list to Jekyll, so they are here too. The first
+ * row of a table is its only header, also after pasting cells. And a post always ends in a line to
+ * write on; it is not saved while it is empty.
  */
 const tidy = () =>
   new Plugin({
@@ -87,6 +88,13 @@ const tidy = () =>
       doc.forEach((node, offset, i) => {
         const list = node.type === nodes.bullet_list || node.type === nodes.ordered_list;
         if (i && list && doc.child(i - 1).type === node.type && canJoin(doc, offset)) joins.unshift(offset);
+      });
+      doc.descendants((node, pos, _parent, index) => {
+        if (node.type === nodes.table_row) {
+          const type = index === 0 ? nodes.table_header : nodes.table_cell;
+          node.forEach((cell, offset) => void (cell.type !== type && tr.setNodeMarkup(pos + 1 + offset, type, cell.attrs)));
+        }
+        return !node.isTextblock && node.type !== nodes.table_row;
       });
       for (const at of joins) tr.join(at);
       if (!endsInText(tr.doc)) tr.insert(tr.doc.content.size, nodes.paragraph.create());

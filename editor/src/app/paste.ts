@@ -4,6 +4,7 @@ import type { EditorView } from "prosemirror-view";
 import { isUrl, normalizeHref, youtubeId, youtubeInclude } from "../markdown/links";
 import { parseMarkdown } from "../markdown/parse";
 import { schema } from "../markdown/schema";
+import { isInTable, tableAt } from "../pm/commands";
 
 const BLOCK_START = /^\s{0,3}(?:#{1,6}\s|[-*+]\s|>|\d+[.)]\s|```|~~~|\|)/;
 const INLINE = /\[[^\]]*\]\([^)]*\)|\*\*[^*\n]+\*\*|!\[[^\]]*\]\(/;
@@ -13,10 +14,16 @@ function looksLikeMarkdown(text: string): boolean {
   return lines.length > 1 && lines.some((line) => BLOCK_START.test(line) || INLINE.test(line));
 }
 
+/** The cells of text copied from a spreadsheet. */
+function tabbedCells(text: string): string[][] | null {
+  const rows = text.replace(/\n+$/, "").split("\n").map((line) => line.split("\t"));
+  return rows[0].length < 2 || rows.some((row) => row.length !== rows[0].length) ? null : rows;
+}
+
 /** Cells copied from a spreadsheet, as a Markdown table. */
 export function tableFromTabs(text: string): string | null {
-  const rows = text.replace(/\n+$/, "").split("\n").map((line) => line.split("\t"));
-  if (rows.length < 2 || rows[0].length < 2 || rows.some((row) => row.length !== rows[0].length)) return null;
+  const rows = tabbedCells(text);
+  if (!rows || rows.length < 2) return null;
   const line = (cells: string[]) => `| ${cells.map((cell) => cell.trim().replace(/[\\|]/g, "\\$&")).join(" | ")} |`;
   return [line(rows[0]), line(rows[0].map(() => "---")), ...rows.slice(1).map(line)].join("\n");
 }
@@ -33,12 +40,33 @@ function isPlain(slice: Slice): boolean {
 
 const paste = (view: EditorView, tr: Transaction) => view.dispatch(tr.setMeta("paste", true).setMeta("uiEvent", "paste").scrollIntoView());
 
-/** Puts a block in place of the empty paragraph the caret is in, or after the current block. */
+/** Blocks as lines of a table cell, which can only hold text and pictures. */
+function cellContent(content: Fragment): Fragment {
+  const lines: PMNode[] = [];
+  const line = (nodes: Fragment) => {
+    if (!nodes.size) return;
+    if (lines.length) lines.push(schema.nodes.hard_break.create());
+    nodes.forEach((node) => void lines.push(node));
+  };
+  const walk = (nodes: Fragment) => {
+    if (nodes.firstChild?.isInline) return line(nodes);
+    nodes.forEach((node) => {
+      if (node.type.spec.code) node.textContent.split("\n").forEach((text) => text && line(Fragment.from(schema.text(text, [schema.marks.code.create()]))));
+      else if (node.type === schema.nodes.raw) line(Fragment.from(schema.text(node.attrs.src.replace(/\s+/g, " "))));
+      else walk(node.content);
+    });
+  };
+  walk(content);
+  return Fragment.fromArray(lines);
+}
+
+/** Puts a block in place of the empty paragraph the caret is in, or after the current block or table. */
 export function insertBlock(view: EditorView, node: PMNode) {
   const { tr, selection } = view.state;
   const { $from } = selection;
   const empty = $from.depth > 0 && $from.parent.type === schema.nodes.paragraph && !$from.parent.content.size;
-  const at = empty ? $from.before() : $from.depth ? $from.after() : selection.to;
+  const table = tableAt(view.state);
+  const at = table ? table.pos + table.node.nodeSize : empty ? $from.before() : $from.depth ? $from.after() : selection.to;
   tr.replaceWith(at, empty ? $from.after() : at, node);
   const end = at + node.nodeSize;
   if (end >= tr.doc.content.size) tr.insert(end, schema.nodes.paragraph.create());
@@ -94,7 +122,22 @@ export const smartPaste = () =>
       handlePaste(view, event, slice) {
         const { selection, tr } = view.state;
         const text = (event.clipboardData?.getData("text/plain") ?? "").replace(/\r\n?/g, "\n").trim();
-        if (!text || selection.$from.parent.type.spec.code) return false;
+        if (selection.$from.parent.type.spec.code) return false;
+
+        if (isInTable(view.state) && !isUrl(text)) {
+          // Copied cells go into cells; anything else has to fit in one.
+          if (slice.content.firstChild?.type.spec.tableRole) return false;
+          const plain = isPlain(slice);
+          const cells = plain && tabbedCells(text);
+          if (cells) {
+            const rows = cells.map((row) => `<tr>${row.map((cell) => `<td>${cell.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</td>`).join("")}</tr>`);
+            return view.pasteHTML(`<table>${rows.join("")}</table>`);
+          }
+          const content = plain && looksLikeMarkdown(text) ? parseMarkdown(text).doc.content : plain ? linkAddresses(slice.content) : slice.content;
+          paste(view, tr.replaceSelection(new Slice(cellContent(content), 0, 0)));
+          return true;
+        }
+        if (!text) return false;
 
         if (isUrl(text)) {
           const link = schema.marks.link.create({ href: normalizeHref(text) });

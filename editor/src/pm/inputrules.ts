@@ -64,12 +64,24 @@ function markInputRule(pattern: RegExp, type: MarkType, resolve?: MarkMatchResol
     if (!found?.text) return null;
     const $start = state.doc.resolve(found.from);
     if ($start.parent.type.spec.code) return null;
-    // Inside a code span the delimiters are literal.
-    if (type !== schema.marks.code && schema.marks.code.isInSet($start.marks())) return null;
+    if (type === schema.marks.code) {
+      if (found.text.includes("\ufffc")) return null;
+    } else if (schema.marks.code.isInSet($start.marks()) || inOpenCode(state, found.from)) {
+      // Inside a code span the delimiters are literal, also while it is still being typed.
+      return null;
+    }
     if (/^\s|\s$/.test(found.text)) return null;
-    const tr = found.marks
-      ? state.tr.replaceWith(found.from, end, schema.text(found.text, found.marks))
-      : state.tr.insertText(found.text, found.from, end);
+    const { tr } = state;
+    if (found.marks) tr.replaceWith(found.from, end, schema.text(found.text, found.marks));
+    else {
+      // Only the delimiters go; links, pictures and other styles between them stay.
+      const opening = (match[2].length - match[3].length) / 2;
+      const closing = found.from + opening + found.text.length;
+      const edges = [state.doc.nodeAt(found.from + opening), state.doc.nodeAt(closing - 1)];
+      if (edges.some((node) => node?.type === schema.nodes.hard_break)) return null;
+      const marks = state.storedMarks ?? state.doc.resolve(end).marks();
+      tr.delete(closing, end).delete(found.from, found.from + opening).setStoredMarks(marks);
+    }
     tr.addMark(found.from, found.from + found.text.length, type.create());
     if (found.underscoreOrigin) {
       tr.setMeta(UNDERSCORE_ORIGIN_META, {
@@ -83,6 +95,17 @@ function markInputRule(pattern: RegExp, type: MarkType, resolve?: MarkMatchResol
     }
     return tr.removeStoredMark(type);
   });
+}
+
+/** Whether a backtick before `pos` still waits for its closing one. */
+function inOpenCode(state: EditorState, pos: number): boolean {
+  const $pos = state.doc.resolve(pos);
+  let ticks = 0;
+  $pos.parent.nodesBetween(0, $pos.parentOffset, (node, at) => {
+    if (!node.isText || schema.marks.code.isInSet(node.marks)) return;
+    ticks += node.text!.slice(0, $pos.parentOffset - at).split("`").length - 1;
+  });
+  return ticks % 2 === 1;
 }
 
 const isWhitespace = (character: string | undefined): boolean => character === undefined || /\s/u.test(character);
