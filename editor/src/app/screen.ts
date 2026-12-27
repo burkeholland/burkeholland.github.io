@@ -3,13 +3,13 @@ import { signIn } from "./auth";
 import { h, notify, notifyError, popover } from "./dom";
 import { createEditor } from "./editor";
 import { ConflictError, OfflineError, SignedOutError } from "./github";
-import { remember, showImage } from "./images";
-import { dropDraft, library, lockName, postDate, putDraft, putPost, refresh, refreshAfterConflict } from "./library";
+import { remember, showImage, unpublished } from "./images";
+import { dropDraft, library, lockName, putDraft, putPost, refresh, refreshAfterConflict } from "./library";
 import { prepareImage } from "./pictures";
-import { address, publish, suggestedSlug, unpublish, type Launch } from "./publish";
+import { address, arrived, publish, suggestedSlug, unpublish, type Launch } from "./publish";
 import { stampEditor } from "./stamp";
 import { keepMine, loadFiles, localDrafts, removeDraft, saveLocal, saveRemote, takeTheirs, type Draft, type Post } from "./store";
-import { SITE } from "./config";
+import { BLOG, SITE } from "./config";
 import { watchBuild } from "./watch";
 
 const LOCAL_DELAY = 400;
@@ -20,7 +20,11 @@ export interface Screen {
 }
 
 const rememberPictures = ({ files }: Draft) => {
-  for (const [src, { blob }] of Object.entries(files)) if (blob && src !== "stamp") remember(src, blob);
+  for (const [src, { name, blob }] of Object.entries(files)) {
+    if (!blob || src === "stamp") continue;
+    remember(src, blob);
+    unpublished.set(src, { name, blob });
+  }
 };
 
 const mac = /Mac|iPhone|iPad/.test(navigator.platform);
@@ -37,7 +41,10 @@ export async function editorScreen(root: HTMLElement, id: string | null, open: (
 
   const blank = PostFile.create().toString();
   const file = PostFile.parse(draft?.text ?? post?.text ?? blank);
-  const live = !!post?.file.published;
+  // The post's own fields. When GitHub couldn't be read, the draft still has them.
+  const origin = post?.file ?? (draft?.path ? file : null);
+  const live = !!origin?.published;
+  const dated = displayDate(origin ? (origin.get("date") ?? id!) : publishDate());
   let closed = false;
   let busy = false;
   let localTimer = 0;
@@ -83,7 +90,7 @@ export async function editorScreen(root: HTMLElement, id: string | null, open: (
       h(
         "article",
         { class: "page-content" },
-        h("header", { class: "article-header" }, h("div", { class: "hd" }, title, h("time", {}, post ? postDate(post) : displayDate(publishDate()))), stamp.button),
+        h("header", { class: "article-header" }, h("div", { class: "hd" }, title, h("time", {}, dated)), stamp.button),
         editor.dom,
         source,
       ),
@@ -158,7 +165,7 @@ export async function editorScreen(root: HTMLElement, id: string | null, open: (
     const text = compose();
     showTitle();
     if (!draft?.files.stamp) {
-      const nothingNew = post ? text === post.text && (!draft || draft.baseOid === post.oid) : !titleText() && !body().trim();
+      const nothingNew = post ? text === post.text && (!draft || draft.baseOid === post.oid) : !draft?.path && !titleText() && !body().trim();
       if (nothingNew) {
         const old = draft;
         draft = null;
@@ -172,6 +179,8 @@ export async function editorScreen(root: HTMLElement, id: string | null, open: (
     }
     const mine = ensureDraft();
     mine.text = text;
+    for (const [src, picture] of unpublished) if (text.includes(src)) mine.files[src] ??= picture;
+    putDraft(mine);
     updateButton();
     try {
       await saveLocal(mine);
@@ -270,6 +279,7 @@ export async function editorScreen(root: HTMLElement, id: string | null, open: (
       if (closed) return null;
       ensureDraft().files[src] = { name, blob };
       remember(src, blob);
+      unpublished.set(src, { name, blob });
       return src;
     } catch (error) {
       notifyError(error);
@@ -280,16 +290,29 @@ export async function editorScreen(root: HTMLElement, id: string | null, open: (
   // ---- Publishing
 
   /** Whether another post already has this address. */
-  const taken = (wanted: string) => library.posts.some((other) => other.id !== post?.id && (slugFromPath(other.path) === wanted || address(other) === `/posts/${wanted}/`));
+  const taken = (wanted: string) => library.posts.some((other) => other.id !== id && (slugFromPath(other.path) === wanted || address(other) === `/posts/${wanted}/`));
 
-  function openPublish() {
+  async function openPublish() {
     if (busy || go.disabled) return;
     if (!titleText()) return title.focus();
     if (!body().trim()) return source.hidden ? editor.focus() : source.focus();
     if (live) return void send(null);
     if (document.querySelector(".publish")) return;
+    // An address can only be checked against the posts that are out there.
+    if (!library.loaded) {
+      setBusy(true);
+      try {
+        await refresh();
+      } catch (error) {
+        return showProblem(error);
+      } finally {
+        if (draft) putDraft(draft);
+        setBusy(false);
+      }
+      if (closed) return;
+    }
 
-    const fixed = post?.file.get("permalink");
+    const fixed = origin?.get("permalink");
     const { element, stop } = stamp.controls();
     const input = h("input", { type: "text", value: slug || suggestedSlug(draft ?? ensureDraft(), titleText()), "aria-label": "Address", spellcheck: "false", autocapitalize: "off" });
     const problem = h("p", { class: "problem", role: "alert" });
@@ -300,7 +323,7 @@ export async function editorScreen(root: HTMLElement, id: string | null, open: (
       confirm.textContent = !stamp.has() && stamp.failed() ? "Publish without a stamp" : "Publish";
     };
     const launch = () => {
-      const wanted = fixed ? slugFromPath(post!.path) : slugify(input.value);
+      const wanted = fixed ? slugFromPath(draft?.path ?? post!.path) : slugify(input.value);
       if (!wanted) return input.focus();
       if (!fixed && taken(wanted)) {
         problem.textContent = "Another post has that address.";
@@ -326,7 +349,7 @@ export async function editorScreen(root: HTMLElement, id: string | null, open: (
         element,
         h("label", { class: "address" }, fixed ? fixed : "/posts/", !fixed && input, !fixed && "/"),
         problem,
-        post?.file.get("date") && h("label", { class: "check" }, keep, `Keep the date ${postDate(post)}`),
+        origin?.get("date") && h("label", { class: "check" }, keep, `Keep the date ${dated}`),
         confirm,
       ),
       () => {
@@ -335,6 +358,11 @@ export async function editorScreen(root: HTMLElement, id: string | null, open: (
       },
     );
     if (!stamp.has() && !stamp.drawing()) void stamp.draw();
+  }
+
+  function showProblem(error: unknown) {
+    if (error instanceof SignedOutError) notify("Your sign-in ran out.", h("button", { type: "button", onclick: () => void leaveToSignIn() }, "Sign in"));
+    else notifyError(error instanceof OfflineError ? new Error("Can't reach GitHub right now. Your changes are safe here.") : error);
   }
 
   async function send(launch: Launch | null) {
@@ -347,22 +375,25 @@ export async function editorScreen(root: HTMLElement, id: string | null, open: (
     setBusy(true, launch ? "Publishing\u2026" : "Updating\u2026");
     try {
       await loadFiles(mine);
-      const result = await publish(mine, launch);
-      for (const [src, { blob }] of Object.entries(mine.files)) {
-        if (blob) remember(src === "stamp" ? result.post.file.get("stamp")! : src, blob, true);
-      }
-      putPost(result.post, mine.path);
-      dropDraft(mine.id);
-      draft = null;
-      void removeDraft(mine).catch(() => {});
-      watchBuild(result.commit, result.post, launch ? "Publishing" : "Updating");
-      if (!closed) open(result.post.id);
+      finish(mine, await publish(mine, launch), launch);
     } catch (error) {
       setBusy(false);
       if (error instanceof ConflictError) await resolvePost(mine, launch);
-      else if (error instanceof SignedOutError) notify("Your sign-in ran out.", h("button", { type: "button", onclick: () => void leaveToSignIn() }, "Sign in"));
-      else notifyError(error instanceof OfflineError ? new Error("Can't reach GitHub right now. Your changes are safe here.") : error);
+      else showProblem(error);
     }
+  }
+
+  function finish(mine: Draft, result: { commit: string; post: Post }, launch: Launch | null) {
+    for (const [src, { blob }] of Object.entries(mine.files)) {
+      if (blob) remember(src === "stamp" ? result.post.file.get("stamp")! : src, blob, true);
+      if (result.post.text.includes(src)) unpublished.delete(src);
+    }
+    putPost(result.post, mine.path);
+    dropDraft(mine.id);
+    draft = null;
+    void removeDraft(mine).catch(() => {});
+    watchBuild(result.commit, result.post, launch ? "Publishing" : "Updating");
+    if (!closed) open(result.post.id);
   }
 
   /** The post itself changed on GitHub, or something else took its place. */
@@ -372,6 +403,8 @@ export async function editorScreen(root: HTMLElement, id: string | null, open: (
     } catch (error) {
       return notifyError(error);
     }
+    const out = arrived(mine, launch, library.posts);
+    if (out) return finish(mine, { commit: BLOG.branch, post: out }, launch);
     putDraft(mine);
     const now = library.posts.find((other) => other.path === mine.path);
     if (now?.oid === mine.baseOid) return notifyError(new Error("Another post has that address."));
@@ -382,7 +415,16 @@ export async function editorScreen(root: HTMLElement, id: string | null, open: (
         mine.path = now?.path ?? null;
         mine.baseOid = now?.oid ?? null;
         notify();
-        if (now) return void send(launch);
+        if (now) {
+          // Whether, when and where it is out there may have changed too, and that has to stay.
+          for (const key of ["published", "date", "permalink"]) {
+            const value = now.file.get(key);
+            if (value === null) file.remove(key);
+            else file.set(key, value);
+          }
+          mine.text = compose();
+          return void send(now.file.published ? null : launch);
+        }
         void saveLocal(mine).then(() => open(mine.id));
       } }, now ? "Use mine anyway" : "Keep it as a draft"),
       h("button", { type: "button", onclick: () => { notify(); void discard(); } }, "Discard mine"),
@@ -463,9 +505,9 @@ export async function editorScreen(root: HTMLElement, id: string | null, open: (
         "div",
         { class: "menu", role: "menu" },
         item(source.hidden ? "Edit as Markdown" : "Back to normal editing", toggleMarkdown),
-        live && item("View post", () => window.open(SITE + address(post!), "_blank", "noopener")),
-        draft && item(post ? "Discard changes" : "Delete draft", () => void discard(), post ? "Discard for good?" : "Delete for good?"),
-        live && item("Unpublish", () => void takeDown(), "Take it off the site?"),
+        post && live && item("View post", () => window.open(SITE + address(post), "_blank", "noopener")),
+        draft && item(draft.path ? "Discard changes" : "Delete draft", () => void discard(), draft.path ? "Discard for good?" : "Delete for good?"),
+        post && live && item("Unpublish", () => void takeDown(), "Take it off the site?"),
       ),
     );
   }
@@ -474,7 +516,7 @@ export async function editorScreen(root: HTMLElement, id: string | null, open: (
 
   const stop = new AbortController();
   const { signal } = stop;
-  go.addEventListener("click", openPublish);
+  go.addEventListener("click", () => void openPublish());
   more.addEventListener("click", () => !busy && openMenu());
   title.addEventListener("input", () => {
     if (!title.textContent!.trim()) title.replaceChildren();

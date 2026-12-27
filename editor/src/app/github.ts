@@ -111,6 +111,12 @@ async function readTip(repo: Repo, paths: string[]): Promise<{ head: string; oid
   return { head, oids: paths.map((_, i) => data.repository![`p${i}`]?.oid ?? null) };
 }
 
+/** Which of these files are not on the branch. */
+export async function absent(repo: Repo, paths: string[]): Promise<string[]> {
+  const { oids } = await readTip(repo, paths);
+  return paths.filter((_, i) => oids[i] === null);
+}
+
 async function base64(content: Blob | string): Promise<string> {
   const url = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();

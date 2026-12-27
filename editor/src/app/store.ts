@@ -68,6 +68,21 @@ export async function saveLocal(draft: Draft) {
   await local("readwrite", (store) => store.put(draft));
 }
 
+/** Writes down what GitHub said about a draft, unless it was deleted or written to again since. */
+async function saveNews(draft: Draft) {
+  const transaction = (await db).transaction("drafts", "readwrite");
+  const store = transaction.objectStore("drafts");
+  const request: IDBRequest<Draft | undefined> = store.get(draft.id);
+  request.onsuccess = () => {
+    if (request.result && request.result.updated <= draft.updated) store.put(draft);
+  };
+  return new Promise<void>((resolve, reject) => {
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = transaction.onabort = () => reject(transaction.error);
+  });
+}
+
+/** Which version of a draft was deleted here, for when GitHub still has it. */
 const TOMBSTONES = "blog-admin-deleted";
 const tombstones = (): Record<string, string> => JSON.parse(localStorage.getItem(TOMBSTONES) ?? "{}");
 function bury(id: string, oid: string | null) {
@@ -77,11 +92,21 @@ function bury(id: string, oid: string | null) {
   localStorage.setItem(TOMBSTONES, JSON.stringify(all));
 }
 
+/** Drafts this page deleted. A save that was already on its way must not bring them back. */
+const removed = new WeakSet<Draft>();
+
+/** Tells this browser's saves from another device's. */
+const DEVICE = "blog-admin-device";
+if (!localStorage.getItem(DEVICE)) localStorage.setItem(DEVICE, crypto.randomUUID());
+const device = localStorage.getItem(DEVICE);
+
+const infoOf = (folder: RemoteFolder) => JSON.parse(folder.files.find((file) => file.name === "draft.json")?.text ?? "null");
+
 function fromRemote(folder: RemoteFolder): Draft | null {
   const text = folder.files.find((file) => file.name === "post.md")?.text;
-  const info = folder.files.find((file) => file.name === "draft.json")?.text;
-  if (text == null || info == null) return null;
-  const { path, baseOid, updated, files } = JSON.parse(info);
+  const info = infoOf(folder);
+  if (text == null || !info) return null;
+  const { path, baseOid, updated, files } = info;
   return {
     id: folder.name,
     path,
@@ -106,18 +131,24 @@ export async function loadLibrary(): Promise<{ posts: Post[]; drafts: Draft[] }>
   const posts = remote.posts.map((file) => makePost(`_posts/${file.name}`, file.oid, file.text!));
   const buried = tombstones();
   const drafts: Draft[] = [];
+  for (const id of Object.keys(buried)) if (!remote.drafts.some((folder) => folder.name === id)) bury(id, null);
 
   for (const folder of remote.drafts) {
     const theirs = fromRemote(folder);
     if (!theirs) continue;
+    const own = mine.find((draft) => draft.id === folder.name);
     if (buried[folder.name] === folder.oid) {
-      void removeDraft(theirs).catch(() => {});
+      // Deleted here, but GitHub did not hear of it. Newer work on the same post takes the folder over.
+      if (own && !own.saved) drafts.push({ ...own, remoteOid: folder.oid, remoteNames: theirs.remoteNames, conflict: undefined });
+      else if (own && own.remoteOid !== folder.oid) drafts.push(own);
+      else void removeDraft(own ?? theirs).catch(() => {});
       continue;
     }
-    const own = mine.find((draft) => draft.id === folder.name);
     // GitHub can briefly list the version from before this browser's last save.
     if (own?.saved && own.updated >= theirs.updated) drafts.push(own);
     else if (own && !own.saved) {
+      // A reload or a lost connection can hide that a save from here did arrive.
+      if (infoOf(folder).device === device) Object.assign(own, { remoteOid: folder.oid, remoteNames: theirs.remoteNames });
       own.conflict = own.remoteOid === folder.oid ? undefined : folder;
       drafts.push(own);
     } else {
@@ -127,7 +158,9 @@ export async function loadLibrary(): Promise<{ posts: Post[]; drafts: Draft[] }>
   }
   for (const own of mine) {
     if (remote.drafts.some((folder) => folder.name === own.id)) continue;
-    if (own.saved) await local("readwrite", (store) => store.delete(own.id));
+    // GitHub can also briefly leave out a draft that was only just saved.
+    if (own.saved && Date.now() - own.updated < 60_000) drafts.push(own);
+    else if (own.saved) await local("readwrite", (store) => store.delete(own.id));
     else drafts.push({ ...own, remoteOid: null, remoteNames: [] });
   }
   return { posts, drafts };
@@ -158,7 +191,7 @@ export async function loadFiles(draft: Draft, only?: string) {
       file.blob = new Blob([blob], { type });
     }),
   );
-  await local("readwrite", (store) => store.put(draft));
+  await saveNews(draft);
 }
 
 /** Commits to the drafts repository go one at a time, so they never race each other. */
@@ -172,14 +205,14 @@ const folderOf = (draft: Draft) => `drafts/${draft.id}`;
 
 export const saveRemote = (draft: Draft) =>
   inOrder(async () => {
-    if (draft.saved || draft.conflict) return;
+    if (draft.saved || draft.conflict || removed.has(draft)) return;
     const { text, updated } = draft;
     const files = Object.entries(draft.files);
     const names = files.map(([, file]) => file.name);
     const add: Record<string, Blob | string> = {
       "post.md": text,
       "draft.json": JSON.stringify(
-        { path: draft.path, baseOid: draft.baseOid, updated, files: Object.fromEntries(files.map(([key, file]) => [key, file.name])) },
+        { path: draft.path, baseOid: draft.baseOid, updated, device, files: Object.fromEntries(files.map(([key, file]) => [key, file.name])) },
         null,
         2,
       ),
@@ -196,27 +229,33 @@ export const saveRemote = (draft: Draft) =>
     draft.remoteOid = result.oid;
     draft.remoteNames = ["post.md", "draft.json", ...names];
     draft.saved = draft.updated === updated;
-    await local("readwrite", (store) => store.put(draft));
+    bury(draft.id, removed.has(draft) ? result.oid : null);
+    await saveNews(draft);
   });
 
-export const removeDraft = (draft: Draft) =>
-  inOrder(async () => {
-    await local("readwrite", (store) => store.delete(draft.id));
-    if (!draft.remoteOid) return;
-    const folder = folderOf(draft);
-    bury(draft.id, draft.remoteOid);
-    try {
-      await commit(DRAFTS, {
-        message: `Remove "${PostFile.parse(draft.text).title || "Untitled"}"`,
-        add: {},
-        remove: draft.remoteNames.map((name) => `${folder}/${name}`),
-        expect: { [folder]: draft.remoteOid },
-        report: folder,
-      });
-    } catch (error) {
-      if (!(error instanceof ConflictError)) throw error;
-    }
-    bury(draft.id, null);
-    draft.remoteOid = null;
-    draft.remoteNames = [];
+async function removeRemote(draft: Draft) {
+  if (!draft.remoteOid) return;
+  const folder = folderOf(draft);
+  try {
+    await commit(DRAFTS, {
+      message: `Remove "${PostFile.parse(draft.text).title || "Untitled"}"`,
+      add: {},
+      remove: draft.remoteNames.map((name) => `${folder}/${name}`),
+      expect: { [folder]: draft.remoteOid },
+      report: folder,
+    });
+  } catch (error) {
+    if (!(error instanceof ConflictError)) throw error;
+  }
+}
+
+/** Deletes a draft: here right away, on GitHub when its turn comes. */
+export function removeDraft(draft: Draft): Promise<void> {
+  removed.add(draft);
+  if (draft.remoteOid) bury(draft.id, draft.remoteOid);
+  const here = local("readwrite", (store) => store.delete(draft.id)).catch(() => {});
+  return inOrder(async () => {
+    await here;
+    await removeRemote(draft);
   });
+}

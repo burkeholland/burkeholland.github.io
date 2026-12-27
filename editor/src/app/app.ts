@@ -15,7 +15,7 @@ let turn = 0;
 async function reload(): Promise<boolean> {
   try {
     await refresh();
-    sendUnsaved();
+    void sendUnsaved();
   } catch (error) {
     if (error instanceof SignedOutError) {
       await signIn();

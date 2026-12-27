@@ -6,7 +6,7 @@ import { loadFiles, type Draft, type Post } from "./store";
 
 function card(post: Post | undefined, draft: Draft | undefined): HTMLElement {
   const file = draft ? PostFile.parse(draft.text) : post!.file;
-  const label = !post ? "Draft" : draft ? "Unpublished changes" : post.file.published ? sortDate(post).slice(0, 4) : "Not published";
+  const label = draft && !draft.path ? "Draft" : draft ? "Unpublished changes" : post!.file.published ? sortDate(post!).slice(0, 4) : "Not published";
   const stamp = h("img", { class: "stamp", alt: "", width: 104, height: 120, loading: "lazy" });
   const src = file.get("stamp");
   if (draft?.files.stamp) {

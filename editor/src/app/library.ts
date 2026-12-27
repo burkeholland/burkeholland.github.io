@@ -2,7 +2,7 @@ import { displayDate } from "../post";
 import { loadLibrary, localDrafts, saveRemote, type Draft, type Post } from "./store";
 
 /** Every post and draft, as last read from GitHub. */
-export const library = { posts: [] as Post[], drafts: [] as Draft[], at: 0 };
+export const library = { posts: [] as Post[], drafts: [] as Draft[], at: 0, loaded: false };
 
 /** Posts this page just committed. GitHub can take a moment to list them. */
 const fresh = new Map<string, { post: Post | null; until: number }>();
@@ -40,7 +40,7 @@ export function refreshAfterConflict() {
 export async function refresh() {
   try {
     const { posts, drafts } = await loadLibrary();
-    Object.assign(library, { posts: withFresh(posts), drafts, at: Date.now() });
+    Object.assign(library, { posts: withFresh(posts), drafts, at: Date.now(), loaded: true });
   } catch (error) {
     library.drafts = await localDrafts();
     throw error;
@@ -48,11 +48,12 @@ export async function refresh() {
 }
 
 /** Sends drafts to GitHub that only this browser has, except the ones open in another tab. */
-export function sendUnsaved() {
-  for (const draft of library.drafts) {
-    if (draft.saved || draft.conflict) continue;
-    void navigator.locks.request(lockName(draft.id), { ifAvailable: true }, (lock) => lock && saveRemote(draft)).catch(() => {});
-  }
+export async function sendUnsaved() {
+  const waiting = library.drafts.filter((draft) => !draft.saved && !draft.conflict);
+  if (!waiting.length) return;
+  // Only looks at the locks: taking one would keep the draft from being opened here while it is sent.
+  const { held = [] } = await navigator.locks.query();
+  for (const draft of waiting) if (!held.some(({ name }) => name === lockName(draft.id))) void saveRemote(draft).catch(() => {});
 }
 
 /** When a post was or will be dated, for people. */

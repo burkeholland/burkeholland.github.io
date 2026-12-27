@@ -2,13 +2,14 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.hoisted(() => {
   vi.stubGlobal("indexedDB", { open: () => ({}) });
+  vi.stubGlobal("localStorage", { getItem: () => "key" });
   vi.stubGlobal("__BLOG_BRANCH__", "test");
   vi.stubGlobal("__DRAFTS_BRANCH__", "test");
   vi.stubGlobal("__CLIENT_ID__", "test");
 });
 
 import { tableFromTabs } from "../src/app/paste";
-import { address, plan } from "../src/app/publish";
+import { address, arrived, plan } from "../src/app/publish";
 import { makePost, type Draft } from "../src/app/store";
 import { parseMarkdown } from "../src/markdown/parse";
 import { PostFile, publishDate, slugify } from "../src/post";
@@ -60,6 +61,20 @@ describe("publishing", () => {
     const result = plan(draft(hidden, "_posts/2020-01-02-old.md"), { slug: "ignored", keepDate: true }, now);
     expect(result.path).toBe("_posts/2020-01-02-old.md");
     expect(result.text).toBe(hidden.replace("published: false\n", ""));
+  });
+
+  it("refuses to launch a post that is already out, because that would change its address", () => {
+    const text = hidden.replace("published: false\n", "");
+    expect(() => plan(draft(text, "_posts/2020-01-02-old.md"), { slug: "old", keepDate: false }, now)).toThrow("already on the site");
+  });
+
+  it("recognizes a publish that got there although the answer was lost", () => {
+    const mine = draft('---\ntitle: "A"\ncategories: posts\n---\n\nWords\n');
+    const launch = { slug: "a", keepDate: false };
+    const out = makePost("_posts/2026-03-10-a.md", "o", plan(mine, launch, now).text);
+    expect(arrived(mine, launch, [out])).toBe(out);
+    expect(arrived({ ...mine, text: mine.text.replace("Words", "Other") }, launch, [out])).toBeUndefined();
+    expect(arrived(mine, { slug: "b", keepDate: false }, [out])).toBeUndefined();
   });
 
   it("never dates a post in the future, even when it is already tomorrow in UTC", () => {

@@ -15,7 +15,7 @@ import * as pm from "../pm/commands";
 import { markdownInputRules } from "../pm/inputrules";
 import { h, pickFile } from "./dom";
 import { codeView, imageView, rawView } from "./node-views";
-import { insertBlock, smartPaste, videoBlock } from "./paste";
+import { clipboardParser, clipboardSerializer, insertBlock, smartPaste, videoBlock } from "./paste";
 import { slashMenu } from "./slash";
 import { toolbar } from "./toolbar";
 
@@ -221,6 +221,8 @@ export function createEditor(options: { markdown: string; onChange: () => void; 
       scrollThreshold: { top: 72, bottom: 110, left: 0, right: 0 },
       scrollMargin: { top: 88, bottom: 150, left: 0, right: 0 },
       attributes: { role: "textbox", "aria-multiline": "true", "aria-label": "Post", spellcheck: "true" },
+      clipboardParser,
+      clipboardSerializer,
       nodeViews: { image: imageView, code_block: codeView, raw: rawView },
       dispatchTransaction(tr) {
         view.updateState(view.state.apply(tr));

@@ -169,10 +169,11 @@ const marks: Record<string, MarkSpec> = {
     parseDOM: [
       {
         tag: "a[href]",
-        getAttrs: (dom) => ({
-          href: (dom as HTMLElement).getAttribute("href"),
-          title: (dom as HTMLElement).getAttribute("title"),
-        }),
+        getAttrs: (dom) => {
+          const href = (dom as HTMLElement).getAttribute("href")!;
+          // A pasted link that runs code is only text here.
+          return safeHref(href) === "#" && href !== "#" ? false : { href, title: (dom as HTMLElement).getAttribute("title") };
+        },
       },
     ],
     toDOM: (mark) => ["a", { href: safeHref(mark.attrs.href), title: mark.attrs.title ?? undefined, rel: "noopener" }, 0],

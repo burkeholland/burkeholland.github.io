@@ -1,8 +1,15 @@
 import { BLOG } from "./config";
 import { readFile } from "./github";
+import type { DraftFile } from "./store";
 
 /** Pictures this page has the bytes of, by their address on the site. They may not be on the live site yet. */
 const urls = new Map<string, string>();
+
+/**
+ * Pictures that are not on the blog yet. Undo, redo and copying to another post can bring one
+ * back after its draft is gone.
+ */
+export const unpublished = new Map<string, DraftFile>();
 
 export function remember(src: string, blob: Blob, replace = false) {
   if (replace || !urls.has(src)) urls.set(src, URL.createObjectURL(blob));

@@ -1,4 +1,4 @@
-import { Fragment, Slice, type Node as PMNode } from "prosemirror-model";
+import { DOMParser, DOMSerializer, Fragment, Slice, type Node as PMNode } from "prosemirror-model";
 import { Plugin, TextSelection, type Transaction } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { isUrl, normalizeHref, youtubeId, youtubeInclude } from "../markdown/links";
@@ -63,6 +63,29 @@ function linkAddresses(fragment: Fragment): Fragment {
   });
   return Fragment.fromArray(nodes);
 }
+
+/**
+ * HTML and Liquid keep their exact source when copied within the editor. A copy is signed with a key only
+ * this browser knows, so another site cannot put hidden code in what is pasted here.
+ */
+const KEY = "blog-admin-paste-key";
+if (!localStorage.getItem(KEY)) localStorage.setItem(KEY, crypto.randomUUID());
+const pasteKey = localStorage.getItem(KEY)!;
+
+const { raw, html_inline } = schema.nodes;
+export const clipboardSerializer = new DOMSerializer(
+  {
+    ...DOMSerializer.nodesFromSchema(schema),
+    raw: (node) => ["div", { "data-raw": node.attrs.src, "data-key": pasteKey }],
+    html_inline: (node) => ["span", { "data-html": node.attrs.html, "data-key": pasteKey }, node.attrs.html],
+  },
+  DOMSerializer.marksFromSchema(schema),
+);
+export const clipboardParser = new DOMParser(schema, [
+  { tag: `div[data-raw][data-key="${pasteKey}"]`, node: raw.name, getAttrs: (dom) => ({ src: dom.getAttribute("data-raw") }) },
+  { tag: `span[data-html][data-key="${pasteKey}"]`, node: html_inline.name, getAttrs: (dom) => ({ html: dom.getAttribute("data-html") }) },
+  ...DOMParser.fromSchema(schema).rules.filter((rule) => !("node" in rule) || (rule.node !== raw.name && rule.node !== html_inline.name)),
+]);
 
 /** Makes what is pasted what was meant: links, videos, tables and Markdown. */
 export const smartPaste = () =>

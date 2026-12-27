@@ -1,6 +1,6 @@
 import { PostFile, postPath, publishDate, quote, slugFromPath, slugify } from "../post";
 import { BLOG } from "./config";
-import { commit, includes, latestBuild } from "./github";
+import { absent, commit, includes, latestBuild } from "./github";
 import { extension } from "./pictures";
 import { makePost, type Draft, type Post } from "./store";
 
@@ -23,6 +23,8 @@ export function plan(draft: Draft, launch: Launch | null, now = new Date()) {
     const fields = { title: quote(file.title), date, categories: "posts", permalink: `/posts/${launch!.slug}/` };
     file = PostFile.parse(`---\n${lines(fields)}---\n\n${file.body.trim()}\n`);
   } else if (launch) {
+    // Launching moves a post to today, which would break the address of one that is already out there.
+    if (file.published) throw new Error("This post is already on the site. Reload the page and try again.");
     const permalink = file.get("permalink");
     const date = file.get("date");
     file.remove("published");
@@ -48,6 +50,8 @@ export function plan(draft: Draft, launch: Launch | null, now = new Date()) {
 
 export async function publish(draft: Draft, launch: Launch | null): Promise<{ commit: string; post: Post }> {
   const { path, text, add, remove } = plan(draft, launch);
+  const elsewhere = [...new Set(text.match(/\/assets\/posts\/[a-z0-9-]+-[0-9a-f]{8}\.\w+/g))].map((src) => src.slice(1)).filter((file) => !(file in add));
+  if (elsewhere.length && (await absent(BLOG, elsewhere)).length) throw new Error("A picture in this post got lost. Take it out and add it again.");
   const title = PostFile.parse(text).title;
   const result = await commit(BLOG, {
     message: `${launch ? "Publish" : "Update"} "${title}"`,
@@ -57,6 +61,13 @@ export async function publish(draft: Draft, launch: Launch | null): Promise<{ co
     report: path,
   });
   return { commit: result.commit, post: makePost(path, result.oid!, text) };
+}
+
+/** The post as it is on GitHub, if this publish did get there and only the answer was lost. */
+export function arrived(draft: Draft, launch: Launch | null, posts: Post[]): Post | undefined {
+  const { path, text } = plan(draft, launch);
+  const undated = (source: string) => source.replace(/^date: .*\n/m, "");
+  return posts.find((post) => post.oid !== draft.baseOid && slugFromPath(post.path) === slugFromPath(path) && undated(post.text) === undated(text));
 }
 
 export async function unpublish(post: Post): Promise<{ commit: string; post: Post }> {
