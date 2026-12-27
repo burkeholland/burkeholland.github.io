@@ -72,6 +72,8 @@ function markInputRule(pattern: RegExp, type: MarkType, resolve?: MarkMatchResol
     }
     if (/^\s|\s$/.test(found.text)) return null;
     const { tr } = state;
+    // What is typed next looks like it did before the closing delimiter, not like the text inside.
+    const next = found.marks ?? state.storedMarks ?? state.doc.resolve(end).marks();
     if (found.marks) tr.replaceWith(found.from, end, schema.text(found.text, found.marks));
     else {
       // Only the delimiters go; links, pictures and other styles between them stay.
@@ -79,8 +81,7 @@ function markInputRule(pattern: RegExp, type: MarkType, resolve?: MarkMatchResol
       const closing = found.from + opening + found.text.length;
       const edges = [state.doc.nodeAt(found.from + opening), state.doc.nodeAt(closing - 1)];
       if (edges.some((node) => node?.type === schema.nodes.hard_break)) return null;
-      const marks = state.storedMarks ?? state.doc.resolve(end).marks();
-      tr.delete(closing, end).delete(found.from, found.from + opening).setStoredMarks(marks);
+      tr.delete(closing, end).delete(found.from, found.from + opening);
     }
     tr.addMark(found.from, found.from + found.text.length, type.create());
     if (found.underscoreOrigin) {
@@ -93,7 +94,7 @@ function markInputRule(pattern: RegExp, type: MarkType, resolve?: MarkMatchResol
         },
       } satisfies UnderscoreOriginUpdate);
     }
-    return tr.removeStoredMark(type);
+    return tr.setStoredMarks(type.removeFromSet(next));
   });
 }
 

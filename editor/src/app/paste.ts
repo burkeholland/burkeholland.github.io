@@ -115,10 +115,24 @@ export const clipboardParser = new DOMParser(schema, [
   ...DOMParser.fromSchema(schema).rules.filter((rule) => !("node" in rule) || (rule.node !== raw.name && rule.node !== html_inline.name)),
 ]);
 
+/** Whether this is one table, or a piece of one: the only things that can be pasted cell by cell. */
+const isCells = ({ content }: Slice) => {
+  const roles = content.content.map((node) => node.type.spec.tableRole);
+  return roles.length === 1 ? !!roles[0] : roles.length > 1 && roles.every((role) => role && role !== "table");
+};
+
 /** Makes what is pasted what was meant: links, videos, tables and Markdown. */
 export const smartPaste = () =>
   new Plugin({
     props: {
+      // A copied table often comes with empty lines around it.
+      transformPasted(slice, view) {
+        if (!isInTable(view.state)) return slice;
+        const filled = slice.content.content.filter((node) => node.isInline || node.isAtom || node.content.size);
+        return filled.length === 1 && filled[0].type.spec.tableRole === "table" && slice.content.childCount > 1
+          ? new Slice(Fragment.from(filled[0]), 0, 0)
+          : slice;
+      },
       handlePaste(view, event, slice) {
         const { selection, tr } = view.state;
         const text = (event.clipboardData?.getData("text/plain") ?? "").replace(/\r\n?/g, "\n").trim();
@@ -126,7 +140,7 @@ export const smartPaste = () =>
 
         if (isInTable(view.state) && !isUrl(text)) {
           // Copied cells go into cells; anything else has to fit in one.
-          if (slice.content.firstChild?.type.spec.tableRole) return false;
+          if (isCells(slice)) return false;
           const plain = isPlain(slice);
           const cells = plain && tabbedCells(text);
           if (cells) {
