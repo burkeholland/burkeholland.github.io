@@ -58,6 +58,7 @@ defaults:
 
 # Keep tooling out of the published site.
 exclude:
+  - editor/
   - scripts/
   - Gemfile
   - Gemfile.lock

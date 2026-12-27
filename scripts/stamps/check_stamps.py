@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 STAMP_DIR = "/assets/images/stamps/"
 POST_NAME = re.compile(r"\d{2,4}-\d{1,2}-\d{1,2}-.*\.[^.]+")
 # Directory exclusions in this site's _config.yml.
-EXCLUDED_DIRECTORIES = {"scripts", "node_modules", "vendor"}
+EXCLUDED_DIRECTORIES = {"editor", "scripts", "node_modules", "vendor"}
 SPECIAL_PREFIXES = (".", "_", "#", "~")
 
 

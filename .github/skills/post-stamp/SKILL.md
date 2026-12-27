@@ -7,6 +7,8 @@ description: Make the illustrated postage stamp that every blog post needs. Use 
 
 Every published post has its own postage stamp. It shows on the post's card on the home page and next to the title on the post page. The **Check post stamps** workflow (`scripts/stamps/check_stamps.py`) fails if a published post has no stamp, its image is missing, or another published post uses the same stamp file. It checks date-named posts with any extension, including nested and category `_posts` folders.
 
+Posts published from the editor at `/admin/` get their stamp there. These steps are for posts added any other way.
+
 ## Steps
 
 1. Read the post and pick **one simple scene** that sums it up, set in a calm countryside world. Use a visual idea, not a literal screenshot or logo. Examples already on the site: a storm cloud shaped like a rising chart (a scary AI graph), a signpost at a crossroads (custom instructions), one pug on a doorstep (picking the first item from an array).

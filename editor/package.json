@@ -1,0 +1,39 @@
+{
+  "name": "blog-editor",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && node build.mjs",
+    "dev": "node build.mjs --serve",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "mdast-util-from-markdown": "^2.0.2",
+    "mdast-util-gfm-footnote": "^2.1.0",
+    "mdast-util-gfm-strikethrough": "^2.0.0",
+    "mdast-util-gfm-table": "^2.0.0",
+    "mdast-util-gfm-task-list-item": "^2.0.0",
+    "micromark-extension-gfm-footnote": "^2.1.0",
+    "micromark-extension-gfm-strikethrough": "^2.1.0",
+    "micromark-extension-gfm-table": "^2.1.0",
+    "micromark-extension-gfm-task-list-item": "^2.1.0",
+    "prosemirror-commands": "^1.7.0",
+    "prosemirror-dropcursor": "^1.8.0",
+    "prosemirror-gapcursor": "^1.3.0",
+    "prosemirror-history": "^1.4.0",
+    "prosemirror-inputrules": "^1.5.0",
+    "prosemirror-keymap": "^1.2.0",
+    "prosemirror-model": "^1.25.0",
+    "prosemirror-schema-list": "^1.5.0",
+    "prosemirror-state": "^1.4.0",
+    "prosemirror-tables": "^1.8.0",
+    "prosemirror-transform": "^1.10.0",
+    "prosemirror-view": "^1.40.0"
+  },
+  "devDependencies": {
+    "@types/mdast": "^4.0.4",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.2.0"
+  }
+}

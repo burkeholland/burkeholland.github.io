@@ -15,6 +15,18 @@ Jekyll blog deployed with GitHub Pages from the `gh-pages` branch (pushing to `g
 - **`assets/images/fledgling/landscape.png`** - the approved landscape art. Don't replace or regenerate it.
 - **`assets/images/stamps/`** - one postage stamp per post.
 
+## The editor (`/admin/`)
+
+Burke writes and publishes posts at https://burkeholland.github.io/admin/. It is a static page on this site that commits straight to `gh-pages`.
+
+- **`editor/`** - its source (TypeScript, ProseMirror). Not part of the published site.
+- **`admin/app.js`, `admin/app.css`** - built files. Never edit them by hand: change `editor/src`, then run `npm run build` in `editor/` and commit the result.
+- **`editor/api/`** - a small Azure Function (`blog-admin-bh63327` in resource group `blog-admin-rg`) that finishes GitHub sign-in and draws stamps. It only accepts the `burkeholland` GitHub account. Deploying the site does not deploy it.
+- Sign-in uses the GitHub App `burke-s-blog-editor`, which can write only to this repo and to the private `burkeholland/blog-drafts`, where drafts are kept until they are published.
+- The editor keeps the Markdown it didn't change exactly as it was. Keep it that way: `npm test` in `editor/` checks this against every post in `_posts`.
+- Sign-in only works on the live site. To try publishing locally, set `BLOG_BRANCH` and `DRAFTS_BRANCH` to throwaway branches and put a token in session storage (see `editor/src/app/auth.ts`).
+- It loads `assets/css/site.css`, so posts look the same there as on the site. Check `/admin/` after changing article styles.
+
 ## Post stamps
 
 **Every new post needs its own postage stamp.** Follow the `post-stamp` skill in `.github/skills/post-stamp/SKILL.md` to generate it, cut it out, and add `stamp:` to the front matter. The **Check post stamps** workflow rejects missing or reused stamp files, including on nested posts and non-`.md` posts. Don't add banner or hero images to posts.
@@ -44,4 +56,10 @@ bundle exec jekyll serve
 bundle exec jekyll build
 python scripts/stamps/check_stamps.py
 python -m unittest discover -s scripts/stamps -p "test_*.py"
+
+cd editor
+npm install
+npm test
+npm run dev    # http://localhost:4400/admin/
+npm run build  # writes admin/app.js and admin/app.css
 ```

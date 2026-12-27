@@ -1,0 +1,14 @@
+{
+  "name": "blog-admin-api",
+  "private": true,
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "esbuild src/index.js --bundle --platform=node --target=node22 --loader:.jpg=base64 --external:@azure/functions-core --outfile=dist/index.js"
+  },
+  "dependencies": {
+    "@azure/functions": "^4.5.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}
